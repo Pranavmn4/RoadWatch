@@ -78,40 +78,16 @@ Password hashing for stored credentials.
 
 Role-based access restrictions.
 
-🛠️ Technology Stack
+## 🛠️ Technology Stack
 
-Component
+- **Frontend:** HTML, CSS, JavaScript, Bootstrap
+- **Backend:** Python, Flask
+- **Machine Learning:** YOLO, Ultralytics
+- **Image Processing:** OpenCV
+- **Database:** SQLite
+- **Maps and Location:** Leaflet.js, OpenStreetMap
+- **Geocoding:** OpenStreetMap Nominatim
+- **Development Environment:** Visual Studio Code
+- **Version Control:** Git and GitHub
 
-Technologies
 
-Frontend
-
-HTML, CSS, JavaScript, Bootstrap
-
-Backend
-
-Python, Flask
-
-Machine Learning
-
-YOLO, Ultralytics
-
-Image Processing
-
-OpenCV
-
-Database
-
-SQLite
-
-Maps
-
-Leaflet.js, OpenStreetMap
-
-Geocoding
-
-OpenStreetMap Nominatim
-
-Development Environment
-
-Visual Studio Code
