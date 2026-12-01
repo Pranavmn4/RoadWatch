@@ -1,0 +1,467 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>RoadWatch | Track Report</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    <style>
+        body {
+            background: #f5f7f8;
+            color: #26352c;
+        }
+
+        .track-header {
+            background: #183b35;
+            color: white;
+            padding: 35px 0;
+        }
+
+        .tracking-container {
+            max-width: 900px;
+            margin: auto;
+        }
+
+        .track-card {
+            background: white;
+            border: 1px solid #e5e9e8;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 22px;
+        }
+
+        .search-box {
+            max-width: 550px;
+            margin: auto;
+        }
+
+        .report-status {
+            display: inline-block;
+            padding: 7px 14px;
+            border-radius: 20px;
+            background: #e3f2e8;
+            color: #24613b;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .timeline {
+            position: relative;
+            margin-top: 25px;
+            padding-left: 35px;
+        }
+
+        .timeline::before {
+            content: "";
+            position: absolute;
+            left: 9px;
+            top: 8px;
+            bottom: 10px;
+            width: 3px;
+            background: #e2e8e5;
+        }
+
+        .timeline-item {
+            position: relative;
+            margin-bottom: 27px;
+            color: #929b97;
+        }
+
+        .timeline-item::before {
+            content: "";
+            position: absolute;
+            left: -32px;
+            top: 3px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #dce3df;
+            border: 3px solid white;
+            box-shadow: 0 0 0 1px #dce3df;
+            z-index: 1;
+        }
+
+        .timeline-item.completed {
+            color: #26352c;
+        }
+
+        .timeline-item.completed::before {
+            background: #198754;
+            box-shadow: 0 0 0 1px #198754;
+        }
+
+        .timeline-item h6 {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .timeline-item p {
+            font-size: 13px;
+            margin-bottom: 0;
+            color: #687572;
+        }
+
+        .report-image {
+            width: 100%;
+            height: 230px;
+            object-fit: cover;
+            border-radius: 9px;
+        }
+
+        .image-caption {
+            font-size: 13px;
+            color: #687572;
+            margin-top: 9px;
+        }
+
+        .detail-label {
+            color: #687572;
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+
+        .detail-value {
+            font-weight: 600;
+            margin-bottom: 18px;
+        }
+
+        .repair-notes {
+            background: #f5f8f6;
+            border: 1px solid #e5e9e8;
+            border-radius: 8px;
+            padding: 16px;
+        }
+
+        .footer-text {
+            color: #687572;
+            font-size: 13px;
+        }
+
+        @media (max-width: 576px) {
+            .track-card {
+                padding: 18px;
+            }
+
+            .report-image {
+                height: 190px;
+            }
+        }
+    </style>
+</head>
+
+
+<body>
+
+    <!-- Header -->
+    <header class="track-header">
+
+        <div class="container">
+
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+
+                <div>
+                    <h2>RoadWatch</h2>
+                    <p class="mb-0">
+                        Track the progress of your pothole report.
+                    </p>
+                </div>
+
+                <a href="{{ url_for('home') }}"
+                   class="btn btn-outline-light">
+                    Back to Home
+                </a>
+
+            </div>
+
+        </div>
+
+    </header>
+
+
+    <main class="container py-5">
+
+        <div class="tracking-container">
+
+            <!-- Search Section -->
+            <div class="track-card text-center">
+
+                <h4 class="mb-2">Track Your Report</h4>
+
+                <p class="text-muted mb-4">
+                    Enter the Report ID received after submitting your pothole report.
+                </p>
+
+                <form action="{{ url_for('track') }}"
+                      method="POST"
+                      class="search-box">
+
+                    <div class="input-group">
+
+                        <input
+                            type="number"
+                            name="report_id"
+                            class="form-control"
+                            placeholder="Enter Report ID"
+                            min="1"
+                            required
+                        >
+
+                        <button type="submit" class="btn btn-success">
+                            Track Report
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </div>
+
+
+            <!-- Report Found -->
+            {% if report %}
+
+                {% set statuses = ['Reported', 'Verified', 'Assigned', 'In Progress', 'Resolved'] %}
+                {% set current_status = report['status'] or 'Reported' %}
+                {% set current_index = statuses.index(current_status) if current_status in statuses else 0 %}
+
+                <div class="track-card">
+
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+
+                        <div>
+                            <h4 class="mb-1">
+                                Report #{{ report['id'] }}
+                            </h4>
+
+                            <p class="text-muted mb-0">
+                                Your report tracking details
+                            </p>
+                        </div>
+
+                        <span class="report-status">
+                            {{ current_status }}
+                        </span>
+
+                    </div>
+
+
+                    <!-- Report Details -->
+                    <div class="row">
+
+                        <div class="col-md-6">
+
+                            <p class="detail-label">Date Reported</p>
+
+                            <p class="detail-value">
+                                {{ report['created_at'] }}
+                            </p>
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <p class="detail-label">Potholes Detected</p>
+
+                            <p class="detail-value">
+                                {{ report['pothole_count'] }}
+                            </p>
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <p class="detail-label">Latitude</p>
+
+                            <p class="detail-value">
+                                {{ report['latitude'] }}
+                            </p>
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <p class="detail-label">Longitude</p>
+
+                            <p class="detail-value">
+                                {{ report['longitude'] }}
+                            </p>
+
+                        </div>
+
+                    </div>
+
+
+                    <hr>
+
+
+                    <!-- Status Timeline -->
+                    <h5 class="mb-3">Report Progress</h5>
+
+                    <div class="timeline">
+
+                        {% for status in statuses %}
+
+                            <div class="timeline-item
+                                {% if loop.index0 <= current_index %}completed{% endif %}">
+
+                                <h6>{{ status }}</h6>
+
+                                {% if loop.index0 == current_index %}
+
+                                    <p>Current report status</p>
+
+                                {% elif loop.index0 < current_index %}
+
+                                    <p>Stage completed</p>
+
+                                {% else %}
+
+                                    <p>Awaiting this stage</p>
+
+                                {% endif %}
+
+                            </div>
+
+                        {% endfor %}
+
+                    </div>
+
+                </div>
+
+
+                <!-- Report Images -->
+                <div class="track-card">
+
+                    <h5 class="mb-4">Report Photographs</h5>
+
+                    <div class="row g-4">
+
+                        <div class="col-md-6">
+
+                            <img
+                                src="{{ url_for('static', filename='uploads/' + report['image_filename']) }}"
+                                class="report-image"
+                                alt="Original citizen photograph"
+                            >
+
+                            <p class="image-caption">
+                                Original Citizen Photograph
+                            </p>
+
+                        </div>
+
+
+                        <div class="col-md-6">
+
+                            <img
+                                src="{{ url_for('static', filename='uploads/' + report['result_filename']) }}"
+                                class="report-image"
+                                alt="AI pothole detection result"
+                            >
+
+                            <p class="image-caption">
+                                AI Detection Result
+                            </p>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- Repair Information -->
+                {% if current_status == 'Resolved' %}
+
+                    <div class="track-card">
+
+                        <h5 class="mb-3">Repair Information</h5>
+
+                        <p class="detail-label">
+                            Resolution Date
+                        </p>
+
+                        <p class="detail-value">
+                            {{ report['resolved_at'] or 'Not available' }}
+                        </p>
+
+
+                        {% if report['repair_notes'] %}
+
+                            <div class="repair-notes mb-4">
+
+                                <h6>Repair Notes</h6>
+
+                                <p class="mb-0">
+                                    {{ report['repair_notes'] }}
+                                </p>
+
+                            </div>
+
+                        {% endif %}
+
+
+                        {% if report['after_image'] %}
+
+                            <h6 class="mb-3">
+                                After-Repair Photograph
+                            </h6>
+
+                            <img
+                                src="{{ url_for('static', filename='uploads/' + report['after_image']) }}"
+                                class="report-image"
+                                alt="Road after repair"
+                            >
+
+                            <p class="image-caption">
+                                Photograph submitted by the maintenance team after repair.
+                            </p>
+
+                        {% endif %}
+
+                    </div>
+
+                {% endif %}
+
+
+            <!-- Report Not Found -->
+            {% elif searched %}
+
+                <div class="track-card text-center">
+
+                    <h5 class="text-danger">
+                        Report Not Found
+                    </h5>
+
+                    <p class="text-muted mb-0">
+                        We couldn't find a report with that ID.
+                        Please check the Report ID and try again.
+                    </p>
+
+                </div>
+
+            {% endif %}
+
+
+            <div class="text-center mt-4">
+
+                <p class="footer-text">
+                    RoadWatch – Making roads safer through citizen participation.
+                </p>
+
+            </div>
+
+        </div>
+
+    </main>
+
+
+</body>
+</html>

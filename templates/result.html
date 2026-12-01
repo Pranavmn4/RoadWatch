@@ -1,0 +1,148 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detection Results | RoadWatch</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    <style>
+        .results-container {
+            max-width: 1000px;
+            margin: 50px auto;
+            padding: 25px;
+        }
+
+        .results-header {
+            margin-bottom: 30px;
+        }
+
+        .results-header h1 {
+            color: #245c43;
+            margin-bottom: 10px;
+        }
+
+        .result-summary {
+            background: #edf4ee;
+            padding: 22px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+        }
+
+        .result-summary h2 {
+            color: #245c43;
+            font-size: 28px;
+        }
+
+        .image-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+        }
+
+        .image-card {
+            border: 1px solid #e5e5e5;
+            border-radius: 10px;
+            padding: 15px;
+            background: white;
+        }
+
+        .image-card img {
+            width: 100%;
+            border-radius: 7px;
+            margin-top: 12px;
+        }
+
+        .confidence-section {
+            margin-top: 30px;
+        }
+
+        .back-btn {
+            display: inline-block;
+            margin-top: 25px;
+            background: #245c43;
+            color: white;
+            padding: 12px 22px;
+            text-decoration: none;
+            border-radius: 6px;
+        }
+
+        @media (max-width: 700px) {
+            .image-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="results-container">
+
+        <div class="results-header">
+            <h1>Detection Results</h1>
+            <p>RoadWatch AI pothole analysis report</p>
+        </div>
+
+        <div class="result-summary">
+            <h2>{{ pothole_count }} Pothole(s) Detected</h2>
+
+            {% if pothole_count > 0 %}
+                <p>The AI model identified possible potholes in your uploaded image.</p>
+            {% else %}
+                <p>No potholes were detected in this image.</p>
+            {% endif %}
+        </div>
+
+        <div class="image-grid">
+
+            <div class="image-card">
+                <h3>Original Image</h3>
+
+                <img
+                    src="{{ url_for('static', filename='uploads/' + original_image) }}"
+                    alt="Original road image"
+                >
+            </div>
+
+            <div class="image-card">
+                <h3>AI Detection Output</h3>
+
+                <img
+                    src="{{ url_for('static', filename='uploads/' + result_image) }}"
+                    alt="AI pothole detection result"
+                >
+            </div>
+
+        </div>
+
+        <div class="confidence-section">
+            <h3>Detection Confidence Scores</h3>
+
+            {% if confidence_scores %}
+                <ul>
+                    {% for score in confidence_scores %}
+                        <li>Pothole {{ loop.index }}: {{ score }}%</li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p>No pothole detections to display.</p>
+            {% endif %}
+        </div>
+
+        <a href="{{ url_for('detect') }}" class="back-btn">
+            Report Another Image
+        </a>
+
+        <br>
+
+        <a href="{{ url_for('home') }}" class="back-btn">
+            Back to Home
+        </a>
+
+    </div>
+
+</body>
+</html>

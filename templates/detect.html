@@ -1,0 +1,1461 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Report a Pothole | RoadWatch</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f7f7f2;
+            color: #26352c;
+            margin: 0;
+        }
+
+        .report-header {
+            padding: 18px 6%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #e2e5dc;
+        }
+
+        .report-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #26352c;
+            text-decoration: none;
+            font-size: 21px;
+            font-weight: 700;
+        }
+
+        .brand-icon {
+            width: 34px;
+            height: 34px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #315b43;
+            color: white;
+            border-radius: 7px;
+        }
+
+        .back-link {
+            color: #526057;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .back-link:hover {
+            color: #315b43;
+        }
+
+        .page-intro {
+            max-width: 760px;
+            margin: 45px auto 25px;
+            padding: 0 20px;
+        }
+
+        .eyebrow {
+            color: #66816a;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            margin-bottom: 12px;
+        }
+
+        .page-intro h1 {
+            font-size: clamp(30px, 5vw, 42px);
+            color: #26352c;
+            margin: 0 0 12px;
+            letter-spacing: -1px;
+        }
+
+        .page-intro p {
+            color: #778078;
+            font-size: 15px;
+            line-height: 1.8;
+            margin: 0;
+        }
+
+        .report-container {
+            max-width: 760px;
+            margin: 0 auto 65px;
+            padding: 35px;
+            background: white;
+            border: 1px solid #e5e7df;
+            border-radius: 9px;
+            box-shadow: 0 10px 35px rgba(38, 53, 44, 0.04);
+        }
+
+        .section-heading {
+            display: flex;
+            align-items: flex-start;
+            gap: 13px;
+            margin-bottom: 22px;
+        }
+
+        .section-number {
+            width: 30px;
+            height: 30px;
+            min-width: 30px;
+            background: #e8f1e9;
+            color: #315b43;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .section-heading h2 {
+            font-size: 19px;
+            margin: 2px 0 5px;
+            color: #26352c;
+        }
+
+        .section-heading p {
+            font-size: 13px;
+            color: #858d85;
+            line-height: 1.6;
+            margin: 0;
+        }
+
+        .divider {
+            border: none;
+            border-top: 1px solid #edf0e9;
+            margin: 30px 0;
+        }
+
+        .option-buttons {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .action-btn {
+            background: #315b43;
+            color: white;
+            border: 1px solid #315b43;
+            padding: 12px 19px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+
+        .action-btn:hover {
+            background: #263f30;
+        }
+
+        .camera-btn {
+            background: white;
+            color: #315b43;
+            border-color: #b7c6b8;
+        }
+
+        .camera-btn:hover {
+            background: #edf3ed;
+            color: #315b43;
+        }
+
+        .option-buttons button.active {
+            background: #315b43;
+            color: white;
+            border-color: #315b43;
+        }
+
+        .upload-box {
+            border: 2px dashed #c3d0c2;
+            padding: 28px 20px;
+            text-align: center;
+            border-radius: 7px;
+            background: #fafbf8;
+        }
+
+        .upload-icon {
+            font-size: 30px;
+            margin-bottom: 10px;
+        }
+
+        .upload-box h3 {
+            font-size: 16px;
+            color: #354c3b;
+            margin: 0 0 12px;
+        }
+
+        .upload-box input {
+            max-width: 100%;
+            font-size: 13px;
+        }
+
+        .help-text {
+            font-size: 12px;
+            color: #858d85;
+            line-height: 1.7;
+            margin-top: 10px;
+        }
+
+        #gallery-preview {
+            display: none;
+            width: 100%;
+            max-height: 300px;
+            object-fit: contain;
+            background: #f1f3ee;
+            border-radius: 7px;
+            margin-top: 18px;
+        }
+
+        .camera-area {
+            display: none;
+            margin-top: 20px;
+        }
+
+        video,
+        #captured-preview {
+            width: 100%;
+            max-height: 420px;
+            object-fit: contain;
+            border-radius: 7px;
+            background: #222;
+        }
+
+        #captured-preview {
+            display: none;
+        }
+
+        #camera-message,
+        #location-message {
+            margin-top: 12px;
+            color: #a34b3d;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .location-section {
+            padding: 22px;
+            background: #f6f8f4;
+            border: 1px solid #e4e9e1;
+            border-radius: 7px;
+        }
+
+        .location-section > p {
+            font-size: 13px;
+            color: #778078;
+            line-height: 1.7;
+        }
+
+        #location-map {
+            width: 100%;
+            height: 320px;
+            border-radius: 6px;
+            margin: 15px 0;
+            border: 1px solid #dce2d9;
+            z-index: 1;
+        }
+
+        .location-status {
+            padding: 12px;
+            border-radius: 5px;
+            background: #edf3ed;
+            color: #315b43;
+            font-size: 13px;
+            font-weight: 600;
+            margin-top: 15px;
+        }
+
+        .location-status.confirmed {
+            background: #e3f1e5;
+            color: #246139;
+        }
+
+        .confirm-btn {
+            margin-top: 8px;
+        }
+
+        .coordinate-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 18px;
+        }
+
+        .coordinate-grid label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #667168;
+            margin-bottom: 7px;
+        }
+
+        .coordinate-grid input {
+            width: 100%;
+            padding: 11px;
+            border: 1px solid #dfe4dc;
+            border-radius: 5px;
+            background: #f1f3ef;
+            color: #526057;
+            font-size: 13px;
+        }
+
+        /* Manual location search */
+
+        .manual-location {
+            margin: 18px 0 22px;
+            padding: 17px;
+            background: white;
+            border: 1px solid #e1e7dd;
+            border-radius: 6px;
+        }
+
+        .manual-location label {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+            color: #354c3b;
+            margin-bottom: 9px;
+        }
+
+        .location-search-row {
+            display: flex;
+            gap: 9px;
+        }
+
+        .location-search-row input {
+            flex: 1;
+            min-width: 0;
+            padding: 12px;
+            border: 1px solid #d5ddd3;
+            border-radius: 5px;
+            font-size: 13px;
+            outline: none;
+        }
+
+        .location-search-row input:focus {
+            border-color: #66816a;
+        }
+
+        .location-search-row button {
+            white-space: nowrap;
+        }
+
+        #search-message {
+            font-size: 12px;
+            line-height: 1.6;
+            margin: 10px 0 0;
+            color: #778078;
+        }
+
+        .submit-area {
+            margin-top: 28px;
+        }
+
+        .submit-btn {
+            width: 100%;
+            background: #315b43;
+            color: white;
+            border: none;
+            padding: 15px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 700;
+            transition: 0.2s;
+        }
+
+        .submit-btn:hover:not(:disabled) {
+            background: #263f30;
+        }
+
+        .submit-btn:disabled {
+            background: #aeb8ad;
+            cursor: not-allowed;
+        }
+
+        .submit-note {
+            color: #909890;
+            font-size: 11px;
+            text-align: center;
+            margin-top: 12px;
+            line-height: 1.6;
+        }
+
+        .report-footer {
+            text-align: center;
+            padding: 20px;
+            border-top: 1px solid #e2e5dc;
+            color: #8a938b;
+            font-size: 12px;
+        }
+
+        @media (max-width: 600px) {
+
+            .report-header {
+                padding: 15px 5%;
+            }
+
+            .report-brand {
+                font-size: 18px;
+            }
+
+            .page-intro {
+                margin-top: 35px;
+            }
+
+            .report-container {
+                margin: 0 12px 40px;
+                padding: 22px 17px;
+            }
+
+            .location-section {
+                padding: 15px;
+            }
+
+            #location-map {
+                height: 270px;
+            }
+
+            .coordinate-grid {
+                grid-template-columns: 1fr;
+                gap: 12px;
+            }
+
+            .option-buttons {
+                gap: 9px;
+            }
+
+            .action-btn {
+                padding: 11px 13px;
+                font-size: 13px;
+            }
+
+            .location-search-row {
+                flex-direction: column;
+            }
+
+            .location-search-row button {
+                width: 100%;
+            }
+        }
+    </style>
+
+</head>
+
+<body>
+
+    <!-- Header -->
+    <header class="report-header">
+
+        <a href="{{ url_for('home') }}" class="report-brand">
+            <span class="brand-icon">R</span>
+            <span>roadwatch</span>
+        </a>
+
+        <a href="{{ url_for('home') }}" class="back-link">
+            ← Back to Home
+        </a>
+
+    </header>
+
+
+    <!-- Page Introduction -->
+    <section class="page-intro">
+
+        <p class="eyebrow">COMMUNITY ROAD REPORTING</p>
+
+        <h1>Report a pothole</h1>
+
+        <p>
+            Help identify damaged roads in your area. Upload a photograph,
+            select its location and let our AI model analyse the road.
+        </p>
+
+    </section>
+
+
+    <!-- Reporting Form -->
+    <main class="report-container">
+
+        <form action="{{ url_for('detect') }}"
+              method="POST"
+              enctype="multipart/form-data"
+              id="image-form">
+
+
+            <!-- STEP 1: IMAGE -->
+            <section>
+
+                <div class="section-heading">
+
+                    <span class="section-number">1</span>
+
+                    <div>
+                        <h2>Add a road photograph</h2>
+                        <p>Choose an existing photograph or capture one using your camera.</p>
+                    </div>
+
+                </div>
+
+
+                <div class="option-buttons">
+
+                    <button type="button"
+                            class="action-btn active"
+                            id="upload-option">
+                        Upload Image
+                    </button>
+
+                    <button type="button"
+                            class="action-btn camera-btn"
+                            id="open-camera">
+                        Open Camera
+                    </button>
+
+                </div>
+
+
+                <!-- Gallery Upload -->
+                <div class="upload-box" id="upload-area">
+
+                    <div class="upload-icon">📷</div>
+
+                    <h3>Select a road image</h3>
+
+                    <input
+                        type="file"
+                        name="road_image"
+                        id="road-image"
+                        accept="image/png, image/jpeg"
+                        required
+                    >
+
+                    <p class="help-text">
+                        Supported formats: JPG and PNG
+                    </p>
+
+                    <img id="gallery-preview" alt="Selected road image preview">
+
+                </div>
+
+
+                <!-- Camera -->
+                <div class="camera-area" id="camera-area">
+
+                    <video id="camera-video" autoplay playsinline></video>
+
+                    <img id="captured-preview" alt="Captured road image">
+
+                    <div class="option-buttons">
+
+                        <button type="button"
+                                class="action-btn"
+                                id="capture-photo">
+                            Capture Photo
+                        </button>
+
+                        <button type="button"
+                                class="action-btn camera-btn"
+                                id="retake-photo">
+                            Retake
+                        </button>
+
+                        <button type="button"
+                                class="action-btn camera-btn"
+                                id="close-camera">
+                            Close Camera
+                        </button>
+
+                    </div>
+
+                    <p id="camera-message" aria-live="polite"></p>
+
+                </div>
+
+                <canvas id="camera-canvas" style="display:none;"></canvas>
+
+            </section>
+
+
+            <hr class="divider">
+
+
+            <!-- STEP 2: LOCATION -->
+            <section>
+
+                <div class="section-heading">
+
+                    <span class="section-number">2</span>
+
+                    <div>
+                        <h2>Mark the pothole location</h2>
+                        <p>Choose the actual place where the road damage was found.</p>
+                    </div>
+
+                </div>
+
+
+                <div class="location-section">
+
+                    <p>
+                        You can search for an address, click directly on the map,
+                        or use the GPS location suggested when capturing a photograph.
+                    </p>
+
+
+                    <!-- NEW: MANUAL LOCATION SEARCH -->
+                    <div class="manual-location">
+
+                        <label for="manual-location-input">
+                            Enter a location manually
+                        </label>
+
+                        <div class="location-search-row">
+
+                            <input
+                                type="text"
+                                id="manual-location-input"
+                                placeholder="Example: MG Road, Bengaluru"
+                                autocomplete="off"
+                            >
+
+                            <button
+                                type="button"
+                                class="action-btn"
+                                id="search-location">
+                                Search Location
+                            </button>
+
+                        </div>
+
+                        <p class="help-text">
+                            Enter a road name, area, landmark or address.
+                            Select the matching location and confirm it on the map.
+                        </p>
+
+                        <p id="search-message" aria-live="polite"></p>
+
+                    </div>
+
+
+                    <!-- MAP -->
+                    <div id="location-map"></div>
+
+                    <p class="help-text">
+                        You can also click anywhere on the map to place or adjust
+                        the marker manually.
+                    </p>
+
+
+                    <button type="button"
+                            class="action-btn confirm-btn"
+                            id="confirm-location">
+
+                        Confirm Selected Location
+
+                    </button>
+
+
+                    <p id="location-message" aria-live="polite"></p>
+
+
+                    <div class="location-status" id="location-status">
+
+                        No location confirmed yet.
+
+                    </div>
+
+
+                    <div class="coordinate-grid">
+
+                        <div>
+
+                            <label for="latitude">Latitude</label>
+
+                            <input
+                                type="number"
+                                step="any"
+                                name="latitude"
+                                id="latitude"
+                                placeholder="Latitude"
+                                readonly
+                                required
+                            >
+
+                        </div>
+
+
+                        <div>
+
+                            <label for="longitude">Longitude</label>
+
+                            <input
+                                type="number"
+                                step="any"
+                                name="longitude"
+                                id="longitude"
+                                placeholder="Longitude"
+                                readonly
+                                required
+                            >
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- Submit -->
+            <div class="submit-area">
+
+                <button type="submit"
+                        class="submit-btn"
+                        id="submit-button"
+                        disabled>
+
+                    Detect Potholes →
+
+                </button>
+
+                <p class="submit-note">
+                    Your image will be analysed using the RoadWatch
+                    pothole detection model.
+                </p>
+
+            </div>
+
+        </form>
+
+    </main>
+
+
+    <footer class="report-footer">
+        RoadWatch · Smarter road monitoring for safer communities
+    </footer>
+
+
+    <!-- Leaflet -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+
+    <script>
+
+        // =====================================
+        // HTML ELEMENTS
+        // =====================================
+
+        const uploadOption = document.getElementById("upload-option");
+        const openCamera = document.getElementById("open-camera");
+
+        const uploadArea = document.getElementById("upload-area");
+        const cameraArea = document.getElementById("camera-area");
+
+        const video = document.getElementById("camera-video");
+        const preview = document.getElementById("captured-preview");
+        const galleryPreview = document.getElementById("gallery-preview");
+        const canvas = document.getElementById("camera-canvas");
+
+        const imageInput = document.getElementById("road-image");
+
+        const cameraMessage = document.getElementById("camera-message");
+        const locationMessage = document.getElementById("location-message");
+        const locationStatus = document.getElementById("location-status");
+
+        const latitudeInput = document.getElementById("latitude");
+        const longitudeInput = document.getElementById("longitude");
+
+        const captureButton = document.getElementById("capture-photo");
+        const retakeButton = document.getElementById("retake-photo");
+        const closeButton = document.getElementById("close-camera");
+
+        const confirmButton = document.getElementById("confirm-location");
+        const submitButton = document.getElementById("submit-button");
+
+        // Manual search elements
+        const manualLocationInput = document.getElementById("manual-location-input");
+        const searchLocationButton = document.getElementById("search-location");
+        const searchMessage = document.getElementById("search-message");
+
+        let cameraStream = null;
+        let selectedLatitude = null;
+        let selectedLongitude = null;
+        let locationConfirmed = false;
+        let mapMarker = null;
+        let previewUrl = null;
+
+
+        // =====================================
+        // INITIALIZE MAP
+        // =====================================
+
+        const map = L.map("location-map").setView([12.9716, 77.5946], 12);
+
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: "&copy; OpenStreetMap contributors"
+        }).addTo(map);
+
+
+        // =====================================
+        // LOCATION MANAGEMENT
+        // =====================================
+
+        function selectMapLocation(lat, lng) {
+
+            selectedLatitude = lat;
+            selectedLongitude = lng;
+
+            if (mapMarker) {
+                map.removeLayer(mapMarker);
+            }
+
+            mapMarker = L.marker([lat, lng]).addTo(map);
+
+            mapMarker.bindPopup("Selected pothole location").openPopup();
+
+            locationConfirmed = false;
+
+            latitudeInput.value = "";
+            longitudeInput.value = "";
+
+            submitButton.disabled = true;
+
+            locationStatus.textContent =
+                "Location selected. Please confirm this location.";
+
+            locationStatus.classList.remove("confirmed");
+
+            locationMessage.textContent = "";
+
+        }
+
+
+        map.on("click", function(event) {
+
+            selectMapLocation(
+                event.latlng.lat,
+                event.latlng.lng
+            );
+
+        });
+
+
+        function clearLocation() {
+
+            selectedLatitude = null;
+            selectedLongitude = null;
+
+            locationConfirmed = false;
+
+            latitudeInput.value = "";
+            longitudeInput.value = "";
+
+            submitButton.disabled = true;
+
+            locationStatus.textContent = "No location confirmed yet.";
+
+            locationStatus.classList.remove("confirmed");
+
+            locationMessage.textContent = "";
+
+            if (mapMarker) {
+                map.removeLayer(mapMarker);
+                mapMarker = null;
+            }
+
+        }
+
+
+        confirmButton.addEventListener("click", function() {
+
+            if (selectedLatitude === null || selectedLongitude === null) {
+
+                locationMessage.textContent =
+                    "Please select or search for a location first.";
+
+                return;
+
+            }
+
+            latitudeInput.value = selectedLatitude;
+            longitudeInput.value = selectedLongitude;
+
+            locationConfirmed = true;
+
+            submitButton.disabled = false;
+
+            locationStatus.textContent =
+                "✓ Location confirmed successfully.";
+
+            locationStatus.classList.add("confirmed");
+
+            locationMessage.textContent = "";
+
+        });
+
+
+        // =====================================
+        // NEW: MANUAL LOCATION SEARCH
+        // OpenStreetMap Nominatim
+        // =====================================
+
+        async function searchManualLocation() {
+
+            const query = manualLocationInput.value.trim();
+
+            if (query === "") {
+
+                searchMessage.textContent =
+                    "Please enter a road name, area or address.";
+
+                return;
+
+            }
+
+            searchLocationButton.disabled = true;
+
+            searchLocationButton.textContent = "Searching...";
+
+            searchMessage.style.color = "#778078";
+
+            searchMessage.textContent =
+                "Searching for the location...";
+
+            try {
+
+                const searchUrl =
+                    "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=" +
+                    encodeURIComponent(query);
+
+                const response = await fetch(searchUrl, {
+                    headers: {
+                        "Accept": "application/json"
+                    }
+                });
+
+                if (!response.ok) {
+
+                    throw new Error("Location search failed.");
+
+                }
+
+                const results = await response.json();
+
+                if (results.length === 0) {
+
+                    searchMessage.style.color = "#a34b3d";
+
+                    searchMessage.textContent =
+                        "Location not found. Try entering a more specific address or landmark.";
+
+                    return;
+
+                }
+
+                const result = results[0];
+
+                const lat = parseFloat(result.lat);
+                const lng = parseFloat(result.lon);
+
+                if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+
+                    throw new Error("Invalid coordinates received.");
+
+                }
+
+                // Place marker at the searched location
+                selectMapLocation(lat, lng);
+
+                // Move map to the selected location
+                map.setView([lat, lng], 16);
+
+                // Update marker popup
+                mapMarker.bindPopup(
+                    "Searched location:<br>" + result.display_name
+                ).openPopup();
+
+                searchMessage.style.color = "#246139";
+
+                searchMessage.textContent =
+                    "Location found: " + result.display_name;
+
+            }
+
+            catch (error) {
+
+                searchMessage.style.color = "#a34b3d";
+
+                searchMessage.textContent =
+                    "Unable to search for this location. Check your internet connection and try again.";
+
+            }
+
+            finally {
+
+                searchLocationButton.disabled = false;
+
+                searchLocationButton.textContent = "Search Location";
+
+            }
+
+        }
+
+
+        searchLocationButton.addEventListener("click", searchManualLocation);
+
+
+        // Search when Enter is pressed
+        manualLocationInput.addEventListener("keydown", function(event) {
+
+            if (event.key === "Enter") {
+
+                event.preventDefault();
+
+                searchManualLocation();
+
+            }
+
+        });
+
+
+        // =====================================
+        // CAMERA MANAGEMENT
+        // =====================================
+
+        function stopCamera() {
+
+            if (cameraStream) {
+
+                cameraStream.getTracks().forEach(track => track.stop());
+
+                cameraStream = null;
+
+            }
+
+            video.srcObject = null;
+
+        }
+
+
+        function resetCameraPreview() {
+
+            preview.style.display = "none";
+            video.style.display = "block";
+
+            preview.removeAttribute("src");
+
+        }
+
+
+        function revokePreviewUrl() {
+
+            if (previewUrl) {
+
+                URL.revokeObjectURL(previewUrl);
+
+                previewUrl = null;
+
+            }
+
+        }
+
+
+        // =====================================
+        // GALLERY MODE
+        // =====================================
+
+        uploadOption.addEventListener("click", function() {
+
+            stopCamera();
+
+            uploadOption.classList.add("active");
+            openCamera.classList.remove("active");
+
+            cameraArea.style.display = "none";
+            uploadArea.style.display = "block";
+
+            imageInput.required = true;
+            imageInput.value = "";
+
+            galleryPreview.style.display = "none";
+
+            revokePreviewUrl();
+
+            resetCameraPreview();
+
+            cameraMessage.textContent = "";
+
+            clearLocation();
+
+            searchMessage.textContent = "";
+
+            setTimeout(function() {
+
+                map.invalidateSize();
+
+            }, 150);
+
+        });
+
+
+        // Gallery image preview
+        imageInput.addEventListener("change", function() {
+
+            galleryPreview.style.display = "none";
+
+            revokePreviewUrl();
+
+            clearLocation();
+
+            if (imageInput.files.length > 0) {
+
+                const file = imageInput.files[0];
+
+                if (!["image/jpeg", "image/png"].includes(file.type)) {
+
+                    imageInput.value = "";
+
+                    locationMessage.textContent =
+                        "Please select a valid JPG or PNG image.";
+
+                    return;
+
+                }
+
+                previewUrl = URL.createObjectURL(file);
+
+                galleryPreview.src = previewUrl;
+
+                galleryPreview.style.display = "block";
+
+                locationMessage.textContent =
+                    "Image selected. Now mark the actual location on the map or search for an address.";
+
+            }
+
+        });
+
+
+        // =====================================
+        // CAMERA MODE
+        // =====================================
+
+        openCamera.addEventListener("click", async function() {
+
+            cameraMessage.textContent = "";
+
+            if (!navigator.mediaDevices ||
+                !navigator.mediaDevices.getUserMedia) {
+
+                cameraMessage.textContent =
+                    "Camera access is unavailable. Use HTTPS or localhost and try again.";
+
+                return;
+
+            }
+
+            try {
+
+                stopCamera();
+
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+
+                    video: {
+                        facingMode: { ideal: "environment" }
+                    },
+
+                    audio: false
+
+                });
+
+                uploadOption.classList.remove("active");
+                openCamera.classList.add("active");
+
+                video.srcObject = cameraStream;
+
+                uploadArea.style.display = "none";
+                cameraArea.style.display = "block";
+
+                imageInput.required = false;
+                imageInput.value = "";
+
+                galleryPreview.style.display = "none";
+
+                revokePreviewUrl();
+
+                resetCameraPreview();
+
+                clearLocation();
+
+                searchMessage.textContent = "";
+
+                setTimeout(function() {
+
+                    map.invalidateSize();
+
+                }, 150);
+
+            }
+
+            catch (error) {
+
+                cameraMessage.textContent =
+                    "Unable to access camera. Please allow camera permission or use image upload.";
+
+            }
+
+        });
+
+
+        // =====================================
+        // CAPTURE PHOTO
+        // =====================================
+
+        captureButton.addEventListener("click", function() {
+
+            if (!video.videoWidth || !video.videoHeight) {
+
+                cameraMessage.textContent =
+                    "Camera is not ready. Please try again.";
+
+                return;
+
+            }
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+
+            canvas.getContext("2d").drawImage(
+                video,
+                0,
+                0,
+                canvas.width,
+                canvas.height
+            );
+
+            canvas.toBlob(function(blob) {
+
+                if (!blob) {
+
+                    cameraMessage.textContent =
+                        "Could not capture photo. Please try again.";
+
+                    return;
+
+                }
+
+                const capturedFile = new File(
+                    [blob],
+                    "camera_capture.jpg",
+                    { type: "image/jpeg" }
+                );
+
+                const dataTransfer = new DataTransfer();
+
+                dataTransfer.items.add(capturedFile);
+
+                imageInput.files = dataTransfer.files;
+
+                revokePreviewUrl();
+
+                previewUrl = URL.createObjectURL(blob);
+
+                preview.src = previewUrl;
+
+                preview.style.display = "block";
+                video.style.display = "none";
+
+                cameraMessage.textContent =
+                    "Photo captured. Getting your current GPS location...";
+
+                getCameraLocation();
+
+            }, "image/jpeg", 0.92);
+
+        });
+
+
+        // =====================================
+        // GET GPS LOCATION
+        // =====================================
+
+        function getCameraLocation() {
+
+            clearLocation();
+
+            if (!navigator.geolocation) {
+
+                cameraMessage.textContent =
+                    "GPS is not supported. Please search for or select the location manually.";
+
+                return;
+
+            }
+
+            navigator.geolocation.getCurrentPosition(
+
+                function(position) {
+
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+
+                    selectMapLocation(lat, lng);
+
+                    map.setView([lat, lng], 16);
+
+                    cameraMessage.textContent =
+                        "Photo captured and GPS location obtained.";
+
+                    locationMessage.textContent =
+                        "Please confirm the suggested GPS location before submitting.";
+
+                },
+
+                function(error) {
+
+                    cameraMessage.textContent =
+                        "Could not obtain GPS location. Please search for or select the location manually.";
+
+                },
+
+                {
+                    enableHighAccuracy: true,
+                    timeout: 15000,
+                    maximumAge: 0
+                }
+
+            );
+
+        }
+
+
+        // =====================================
+        // RETAKE PHOTO
+        // =====================================
+
+        retakeButton.addEventListener("click", function() {
+
+            imageInput.value = "";
+
+            revokePreviewUrl();
+
+            resetCameraPreview();
+
+            cameraMessage.textContent =
+                "Capture another photograph when ready.";
+
+            clearLocation();
+
+            searchMessage.textContent = "";
+
+        });
+
+
+        // =====================================
+        // CLOSE CAMERA
+        // =====================================
+
+        closeButton.addEventListener("click", function() {
+
+            stopCamera();
+
+            uploadOption.classList.add("active");
+            openCamera.classList.remove("active");
+
+            cameraArea.style.display = "none";
+            uploadArea.style.display = "block";
+
+            imageInput.required = true;
+            imageInput.value = "";
+
+            galleryPreview.style.display = "none";
+
+            revokePreviewUrl();
+
+            resetCameraPreview();
+
+            cameraMessage.textContent = "";
+
+            clearLocation();
+
+            searchMessage.textContent = "";
+
+            setTimeout(function() {
+
+                map.invalidateSize();
+
+            }, 150);
+
+        });
+
+
+        // =====================================
+        // FORM VALIDATION
+        // =====================================
+
+        document.getElementById("image-form").addEventListener("submit", function(event) {
+
+            if (!imageInput.files.length) {
+
+                event.preventDefault();
+
+                cameraMessage.textContent =
+                    "Please select or capture a photograph first.";
+
+                return;
+
+            }
+
+            if (!locationConfirmed ||
+                latitudeInput.value === "" ||
+                longitudeInput.value === "") {
+
+                event.preventDefault();
+
+                locationMessage.textContent =
+                    "Please select and confirm the pothole location before submitting.";
+
+                return;
+
+            }
+
+            submitButton.disabled = true;
+
+            submitButton.textContent = "Analysing image...";
+
+            stopCamera();
+
+        });
+
+
+        // Stop camera when leaving the page
+        window.addEventListener("pagehide", function() {
+
+            stopCamera();
+
+            revokePreviewUrl();
+
+        });
+
+    </script>
+
+</body>
+</html>
