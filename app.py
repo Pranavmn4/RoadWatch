@@ -1,6 +1,7 @@
 
 from flask import Flask, render_template, request, redirect, url_for, session, flash
-from ultralytics import YOLO
+import cv2
+from Deep_learning.detector import detect_potholes
 from functools import wraps
 from werkzeug.security import check_password_hash
 import os
@@ -23,8 +24,6 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 init_db()
 
 # Load YOLO model
-MODEL_PATH = os.path.join(app.root_path, "models", "best.pt")
-model = YOLO(MODEL_PATH)
 
 
 # Role-based access control
@@ -338,10 +337,11 @@ def track():
 @app.route("/detect", methods=["GET", "POST"])
 def detect():
 
+    # Display the upload page when the user visits /detect
     if request.method == "GET":
         return render_template("detect.html")
 
-    # Check image
+    # Check whether an image was uploaded
     if "road_image" not in request.files:
         return "No image uploaded. Please select an image."
 
@@ -361,7 +361,7 @@ def detect():
     if extension not in allowed_extensions:
         return "Please upload a JPG or PNG image."
 
-    # Get GPS coordinates
+    # Get GPS coordinates from the form
     latitude = request.form.get("latitude", "").strip()
     longitude = request.form.get("longitude", "").strip()
 
@@ -390,27 +390,32 @@ def detect():
     # Save uploaded image
     file.save(input_path)
 
-    # Run YOLO detection
-    results = model.predict(
-        source=input_path,
-        conf=0.28,
-        verbose=False
+    # Run detection using our trained YOLO11n model
+    detection_result = detect_potholes(
+        image_path=input_path,
+        confidence=0.28
     )
 
-    result = results[0]
+    # Extract detection results
+    pothole_count = detection_result["total_potholes"]
+    confidence_scores = [
+        round(item["confidence"] * 100, 2)
+        for item in detection_result["detections"]
+    ]
 
-    # Count detected potholes
-    pothole_count = len(result.boxes)
+    # Extract severity information
+    severity = detection_result["severity"]
+    size_summary = detection_result["size_summary"]
+    detections = detection_result["detections"]
 
-    # Collect confidence scores
-    confidence_scores = []
+    # Save the annotated image
+    saved = cv2.imwrite(
+        output_path,
+        detection_result["annotated_image"]
+    )
 
-    for box in result.boxes:
-        confidence = float(box.conf[0]) * 100
-        confidence_scores.append(round(confidence, 2))
-
-    # Save annotated image
-    result.save(filename=output_path)
+    if not saved:
+        raise RuntimeError("Could not save the annotated detection image.")
 
     # Save report in SQLite database
     connection = sqlite3.connect(DATABASE)
@@ -447,9 +452,12 @@ def detect():
         result_image=output_filename,
         pothole_count=pothole_count,
         confidence_scores=confidence_scores,
+        severity=severity,
+        size_summary=size_summary,
+        detections=detections,
         report_id=report_id
     )
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=True,port=5001)
