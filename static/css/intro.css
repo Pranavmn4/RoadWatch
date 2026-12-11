@@ -1,0 +1,489 @@
+/* =========================================================
+   RoadWatch Opening Intro, Hero Reveal & Scroll Animations
+   ========================================================= */
+
+/* Hidden by default for no-JS / reduced-motion / repeat visits */
+.rw-intro {
+    display: none;
+}
+
+/* Body scroll lock while intro overlay is active */
+body.rw-scroll-locked {
+    overflow: hidden;
+    height: 100vh;
+}
+
+/* Reduced motion fallback: gentle 200ms fade, no movement */
+@media (prefers-reduced-motion: reduce) {
+    html.js-reduced body {
+        animation: rw-reduced-fade 200ms ease-out both;
+    }
+}
+
+@keyframes rw-reduced-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+/* =========================================================
+   INTRO OVERLAY
+   ========================================================= */
+
+html.js-intro .rw-intro {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: #f7f7f2;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+    clip-path: inset(0 0 0 0);
+    will-change: clip-path;
+}
+
+html.js-intro .rw-intro.is-exiting {
+    pointer-events: none;
+    transition: clip-path 900ms cubic-bezier(0.76, 0, 0.24, 1);
+    clip-path: inset(0 0 100% 0);
+}
+
+/* Top-left HTML counter text (never inside SVG) */
+.rw-intro-counter {
+    position: absolute;
+    top: 18px;
+    left: 18px;
+    z-index: 2;
+    margin: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #66816a;
+    transition: opacity 350ms ease, transform 350ms ease;
+}
+
+/* Skip intro button (bottom-right, subtle editorial style) */
+.rw-skip-btn {
+    position: absolute;
+    right: 18px;
+    bottom: 18px;
+    z-index: 3;
+    background: transparent;
+    border: 1px solid #d8ddd4;
+    color: #526057;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.rw-skip-btn:hover,
+.rw-skip-btn:focus-visible {
+    background: #e9eee5;
+    color: #315b43;
+    border-color: #c5d0c0;
+    outline: none;
+}
+
+/* Road SVG stage */
+.rw-intro-scene {
+    width: min(1040px, 96vw);
+    max-height: calc(100dvh - 88px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 450ms cubic-bezier(0.16, 1, 0.3, 1), opacity 420ms ease;
+    will-change: transform, opacity;
+}
+
+.rw-intro-scene.is-fading {
+    opacity: 0;
+    transform: scale(0.94);
+}
+
+.rw-intro-scene.is-fading + .rw-intro-counter,
+.rw-intro.is-brand-phase .rw-intro-counter {
+    opacity: 0;
+    transform: translateY(-4px);
+}
+
+.rw-intro-svg {
+    width: 100%;
+    height: auto;
+    max-height: calc(100dvh - 88px);
+    display: block;
+    overflow: visible;
+}
+
+.rw-map-backdrop {
+    opacity: 0;
+    transition: opacity 400ms ease;
+}
+
+.rw-map-backdrop.is-visible {
+    opacity: 1;
+}
+
+.rw-road-center {
+    opacity: 0;
+    transition: opacity 300ms ease;
+}
+
+.rw-road-center.is-visible {
+    opacity: 1;
+}
+
+/* Scanner dot + pulsing ring */
+.rw-scanner {
+    opacity: 0;
+    transition: opacity 180ms ease;
+}
+
+.rw-scanner.is-active {
+    opacity: 1;
+}
+
+.rw-scanner-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rw-scanner-ring 1.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes rw-scanner-ring {
+    0% {
+        transform: scale(0.7);
+        opacity: 0.75;
+    }
+    100% {
+        transform: scale(2.1);
+        opacity: 0;
+    }
+}
+
+/* Intro teardrop pins and ripples */
+.rw-svg-pin {
+    opacity: 0;
+}
+
+.rw-svg-pin-inner {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    transform: translateY(-28px) scale(0.35);
+}
+
+.rw-svg-pin.is-dropped {
+    opacity: 1;
+}
+
+.rw-svg-pin.is-dropped .rw-svg-pin-inner {
+    animation: rw-svg-pin-drop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes rw-svg-pin-drop {
+    0% {
+        transform: translateY(-28px) scale(0.35);
+        opacity: 0;
+    }
+    60% {
+        opacity: 1;
+    }
+    100% {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+    }
+}
+
+.rw-svg-ripple {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+}
+
+.rw-svg-ripple.is-active {
+    animation: rw-ripple-expand 750ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes rw-ripple-expand {
+    0% {
+        transform: scale(0.3);
+        opacity: 0.75;
+    }
+    100% {
+        transform: scale(2.4);
+        opacity: 0;
+    }
+}
+
+/* =========================================================
+   INTRO BRAND STAGE
+   ========================================================= */
+
+.rw-intro-brand {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 16px;
+    box-sizing: border-box;
+    pointer-events: none;
+    opacity: 0;
+}
+
+.rw-intro-brand.is-active {
+    opacity: 1;
+}
+
+.rw-wordmark-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 0 16px;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.rw-intro-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: clamp(40px, 9vw, 52px);
+    height: clamp(40px, 9vw, 52px);
+    border-radius: 10px;
+    background: #315b43;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: clamp(22px, 5vw, 29px);
+    flex-shrink: 0;
+    transform: scale(0) rotate(-90deg);
+    opacity: 0;
+    will-change: transform, opacity;
+}
+
+.rw-intro-icon.is-visible {
+    animation: rw-icon-pop 460ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes rw-icon-pop {
+    0% {
+        transform: scale(0) rotate(-90deg);
+        opacity: 0;
+    }
+    100% {
+        transform: scale(1) rotate(0deg);
+        opacity: 1;
+    }
+}
+
+.rw-wordmark-text {
+    display: inline-flex;
+    color: #26352c;
+    font-size: clamp(28px, 7vw, 42px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+
+.rw-char-mask {
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: bottom;
+    padding-bottom: 0.08em;
+    margin-bottom: -0.08em;
+}
+
+.rw-char {
+    display: inline-block;
+    transform: translateY(110%);
+    will-change: transform;
+}
+
+.rw-char.is-visible {
+    transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+    transform: translateY(0);
+}
+
+.rw-tagline-mask {
+    margin-top: 14px;
+    overflow: hidden;
+    padding: 0 16px;
+    max-width: 100%;
+    text-align: center;
+}
+
+.rw-intro-tagline {
+    margin: 0;
+    color: #69736b;
+    font-size: clamp(14px, 3.2vw, 17px);
+    line-height: 1.5;
+    transform: translateY(110%);
+    will-change: transform;
+}
+
+.rw-intro-tagline.is-visible {
+    transition: transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
+    transform: translateY(0);
+}
+
+/* =========================================================
+   HERO REVEAL (only active under html.js-anim)
+   ========================================================= */
+
+html.js-anim .navbar {
+    opacity: 0;
+    transform: translateY(-12px);
+    will-change: transform, opacity;
+}
+
+html.js-anim .navbar.is-revealed {
+    transition: opacity 550ms cubic-bezier(0.16, 1, 0.3, 1),
+                transform 550ms cubic-bezier(0.16, 1, 0.3, 1);
+    opacity: 1;
+    transform: translateY(0);
+}
+
+html.js-anim .hero .eyebrow,
+html.js-anim .hero-description,
+html.js-anim .hero-actions,
+html.js-anim .hero-note {
+    opacity: 0;
+    transform: translateY(16px);
+    will-change: transform, opacity;
+}
+
+html.js-anim .hero .eyebrow.is-revealed,
+html.js-anim .hero-description.is-revealed,
+html.js-anim .hero-actions.is-revealed,
+html.js-anim .hero-note.is-revealed {
+    transition: opacity 600ms cubic-bezier(0.16, 1, 0.3, 1),
+                transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* Hero h1 masked line reveal */
+.hero-line-mask {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.08em;
+    margin-bottom: -0.08em;
+}
+
+.hero-line-inner {
+    display: block;
+}
+
+.hero h1 .hero-line-mask,
+.hero h1 .hero-line-inner {
+    color: inherit;
+}
+
+.hero h1 .hero-highlight {
+    color: #547c5d;
+}
+
+html.js-anim .hero-line-inner {
+    transform: translateY(110%);
+    will-change: transform;
+}
+
+html.js-anim .hero-line-inner.is-revealed {
+    transition: transform 650ms cubic-bezier(0.16, 1, 0.3, 1);
+    transform: translateY(0);
+}
+
+/* Preview card reveal */
+html.js-anim .preview {
+    opacity: 0;
+    transform: translateY(20px);
+    will-change: transform, opacity;
+}
+
+html.js-anim .preview.is-revealed {
+    transition: opacity 680ms cubic-bezier(0.16, 1, 0.3, 1),
+                transform 680ms cubic-bezier(0.16, 1, 0.3, 1);
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* Hero map roads (preserve each road's rotation via --r) */
+.road-one {
+    --r: -17deg;
+}
+
+.road-two {
+    --r: 23deg;
+}
+
+.road-three {
+    --r: 12deg;
+}
+
+html.js-anim .map-road {
+    transform-origin: left center;
+    transform: rotate(var(--r)) scaleX(0);
+    will-change: transform;
+}
+
+html.js-anim .map-road.is-revealed {
+    transition: transform 560ms cubic-bezier(0.16, 1, 0.3, 1);
+    transform: rotate(var(--r)) scaleX(1);
+}
+
+/* Hero map pins (preserve rotate(-45deg) in every keyframe) */
+html.js-anim .map-pin {
+    opacity: 0;
+    transform: translateY(-24px) rotate(-45deg) scale(0.4);
+    will-change: transform, opacity;
+}
+
+html.js-anim .map-pin.is-revealed {
+    animation: rw-hero-pin-drop 540ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes rw-hero-pin-drop {
+    0% {
+        opacity: 0;
+        transform: translateY(-24px) rotate(-45deg) scale(0.4);
+    }
+    55% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) rotate(-45deg) scale(1);
+    }
+}
+
+/* =========================================================
+   SCROLL REVEALS (only active under html.js-anim)
+   ========================================================= */
+
+html.js-anim .intro-strip,
+html.js-anim .section-heading,
+html.js-anim .process-item,
+html.js-anim .report-section,
+html.js-anim .about-section {
+    opacity: 0;
+    transform: translateY(20px);
+    will-change: transform, opacity;
+}
+
+html.js-anim .intro-strip.is-revealed,
+html.js-anim .section-heading.is-revealed,
+html.js-anim .process-item.is-revealed,
+html.js-anim .report-section.is-revealed,
+html.js-anim .about-section.is-revealed {
+    transition: opacity 620ms cubic-bezier(0.16, 1, 0.3, 1),
+                transform 620ms cubic-bezier(0.16, 1, 0.3, 1);
+    opacity: 1;
+    transform: translateY(0);
+}

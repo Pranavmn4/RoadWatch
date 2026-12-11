@@ -237,6 +237,39 @@
             color: #666666;
         }
 
+        .location-cell {
+            min-width: 210px;
+            max-width: 260px;
+        }
+
+        .location-address {
+            font-size: 13px;
+            font-weight: 500;
+            color: #26352c;
+            line-height: 1.4;
+            margin-bottom: 4px;
+            overflow-wrap: anywhere;
+        }
+
+        .location-coords {
+            font-size: 12px;
+            color: #667168;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+
+        .location-actions {
+            margin-top: 6px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .map-focus-btn {
+            font-size: 11px;
+            padding: 2px 8px;
+        }
+
         @media (max-width: 576px) {
             .header-actions {
                 gap: 10px;
@@ -301,7 +334,7 @@
 
             <div class="col-md-3">
                 <div class="summary">
-                    <h3>{{ reports|length }}</h3>
+                    <h3>{{ reports|sum(attribute='report_count') }}</h3>
                     <p>Total Reports</p>
                 </div>
             </div>
@@ -363,7 +396,7 @@
                     type="text"
                     id="reportSearch"
                     class="form-control"
-                    placeholder="Search Report ID or GPS location...">
+                    placeholder="Search Report ID, address, or GPS location...">
 
                 <select
                     id="statusFilter"
@@ -404,6 +437,7 @@
                             <th>Original Image</th>
                             <th>Detected Image</th>
                             <th>Potholes</th>
+                            <th>Reports</th>
                             <th>Priority</th>
                             <th>Location</th>
                             <th>Date</th>
@@ -419,7 +453,7 @@
                         <tr
                             class="report-row"
                             data-report-id="{{ report['id'] }}"
-                            data-location="{{ report['latitude'] }} {{ report['longitude'] }}"
+                            data-location="{{ report['latitude'] }} {{ report['longitude'] }} {{ report['address'] or '' }}"
                             data-status="{{ report['status']|lower }}">
 
                             <!-- Report ID -->
@@ -448,15 +482,27 @@
                             <td>{{ report['pothole_count'] }}</td>
 
 
+                            <!-- Duplicate Report Count -->
+                            <td>
+                                {% set rcount = report['report_count'] or 1 %}
+                                {% if rcount > 1 %}
+                                    <span class="badge bg-warning text-dark">{{ rcount }}</span>
+                                {% else %}
+                                    {{ rcount }}
+                                {% endif %}
+                            </td>
+
+
                             <!-- Automatic Priority -->
                             <td>
-                                {% if report['pothole_count'] >= 4 %}
+                                {% set rep_priority = report['priority'] %}
+                                {% if rep_priority == 'High' or (not rep_priority and report['pothole_count'] >= 4) %}
                                     <span class="priority priority-high">High</span>
 
-                                {% elif report['pothole_count'] >= 2 %}
+                                {% elif rep_priority == 'Medium' or (not rep_priority and report['pothole_count'] >= 2) %}
                                     <span class="priority priority-medium">Medium</span>
 
-                                {% elif report['pothole_count'] == 1 %}
+                                {% elif rep_priority == 'Low' or (not rep_priority and report['pothole_count'] == 1) %}
                                     <span class="priority priority-low">Low</span>
 
                                 {% else %}
@@ -466,9 +512,32 @@
 
 
                             <!-- Location -->
-                            <td>
-                                {{ "%.5f"|format(report['latitude']) }}<br>
-                                {{ "%.5f"|format(report['longitude']) }}
+                            <td class="location-cell">
+                                <div class="location-address js-address-lookup"
+                                     data-report-id="{{ report['id'] }}"
+                                     data-lat="{{ report['latitude'] }}"
+                                     data-lng="{{ report['longitude'] }}"
+                                     data-has-address="{{ '1' if report['address'] else '0' }}">
+                                    {{ report['address'] or 'Loading address…' }}
+                                </div>
+                                <div class="location-coords">
+                                    Lat: {{ "%.5f"|format(report['latitude']) }}<br>
+                                    Lng: {{ "%.5f"|format(report['longitude']) }}
+                                </div>
+                                <div class="location-actions">
+                                    <button type="button"
+                                            class="btn btn-outline-success btn-sm map-focus-btn"
+                                            onclick="focusReportOnMap('{{ report['id'] }}')">
+                                        View on Map
+                                    </button>
+                                    <a href="https://www.google.com/maps?q={{ report['latitude'] }},{{ report['longitude'] }}"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       class="text-success text-decoration-none"
+                                       style="font-size: 11px; font-weight: 600;">
+                                        Maps ↗
+                                    </a>
+                                </div>
                             </td>
 
 
@@ -646,6 +715,7 @@
 
     <!-- Leaflet Map JavaScript -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{{ url_for('static', filename='js/location.js') }}"></script>
 
 
     <script>
@@ -655,6 +725,7 @@
         // =====================================
 
         const reports = {{ map_reports | safe }};
+        const reportsById = {};
 
         const map = L.map('reportMap');
 
@@ -669,24 +740,62 @@
         // Layer containing currently visible markers
         const markerLayer = L.layerGroup().addTo(map);
 
+        function buildPopupHtml(report) {
+            const esc = window.RoadWatchLocation.escapeHtml;
+            const addrLine = report.address
+                ? "<b>Address:</b> " + esc(report.address) + "<br>"
+                : "";
+            const mapsUrl = window.RoadWatchLocation.buildGoogleMapsUrl(
+                report.latitude,
+                report.longitude
+            );
+            return (
+                "<b>Report #" + esc(report.id) + "</b><br>" +
+                addrLine +
+                "Lat: " + Number(report.latitude).toFixed(5) +
+                ", Lng: " + Number(report.longitude).toFixed(5) + "<br>" +
+                "Potholes detected: " + esc(report.pothole_count) + "<br>" +
+                "Reports submitted: " + esc(report.report_count) + "<br>" +
+                "Priority: " + esc(report.priority) + "<br>" +
+                "Status: " + esc(report.status) + "<br>" +
+                "<a href=\"" + mapsUrl + "\" target=\"_blank\" rel=\"noopener noreferrer\">Open in Google Maps ↗</a>"
+            );
+        }
+
 
         // Create markers for every report
         reports.forEach(function(report) {
+
+            reportsById[String(report.id)] = report;
 
             const marker = L.marker([
                 report.latitude,
                 report.longitude
             ]);
 
-            marker.bindPopup(
-                "<b>Report #" + report.id + "</b><br>" +
-                "Potholes detected: " + report.pothole_count + "<br>" +
-                "Status: " + report.status
-            );
+            marker.bindPopup(buildPopupHtml(report));
 
             reportMarkers[String(report.id)] = marker;
 
         });
+
+        function focusReportOnMap(reportId) {
+            const key = String(reportId);
+            const marker = reportMarkers[key];
+            if (!marker) return;
+
+            if (!markerLayer.hasLayer(marker)) {
+                markerLayer.addLayer(marker);
+            }
+
+            const mapEl = document.getElementById("reportMap");
+            if (mapEl) {
+                mapEl.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+
+            map.setView(marker.getLatLng(), 16, { animate: true });
+            marker.openPopup();
+        }
 
 
         // Show all markers initially
@@ -846,6 +955,19 @@
 
         // Display all markers when page first loads
         showAllMarkers();
+
+        // Hydrate any legacy reports missing a stored address
+        window.RoadWatchLocation.hydrateAddressElements(function(el, address) {
+            const reportId = String(el.dataset.reportId || "");
+            const row = el.closest(".report-row");
+            if (row) {
+                row.dataset.location = (row.dataset.location + " " + address).toLowerCase();
+            }
+            if (reportsById[reportId] && reportMarkers[reportId]) {
+                reportsById[reportId].address = address;
+                reportMarkers[reportId].setPopupContent(buildPopupHtml(reportsById[reportId]));
+            }
+        });
 
 
     </script>

@@ -8,6 +8,10 @@ import os
 import uuid
 import sqlite3
 import json
+import math
+import urllib.request
+import urllib.parse
+import urllib.error
 
 from database import DATABASE, init_db
 
@@ -23,7 +27,92 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 # Initialize database
 init_db()
 
-# Load YOLO model
+# Radius (in meters) used to treat nearby open reports as duplicates
+DUPLICATE_RADIUS_METERS = 25
+
+
+def haversine_distance_meters(lat1, lon1, lat2, lon2):
+    """Return great-circle distance in meters between two GPS coordinates."""
+    earth_radius_m = 6371000
+    phi1 = math.radians(lat1)
+    phi2 = math.radians(lat2)
+    d_phi = math.radians(lat2 - lat1)
+    d_lambda = math.radians(lon2 - lon1)
+
+    a = (
+        math.sin(d_phi / 2) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2) ** 2
+    )
+    return 2 * earth_radius_m * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+
+def calculate_priority(pothole_count, report_count=1):
+    """Calculate priority from detected pothole count and duplicate reports."""
+    if report_count >= 3 or pothole_count >= 4:
+        return "High"
+    if report_count == 2:
+        return "High" if pothole_count >= 2 else "Medium"
+    if pothole_count >= 2:
+        return "Medium"
+    if pothole_count == 1:
+        return "Low"
+    return "None"
+
+
+def find_duplicate_report(cursor, latitude, longitude, radius_meters=DUPLICATE_RADIUS_METERS):
+    """Find the closest unresolved report within radius_meters of the coordinates."""
+    cursor.execute("""
+        SELECT id, latitude, longitude, address, pothole_count, report_count
+        FROM reports
+        WHERE status != 'Resolved'
+        ORDER BY id DESC
+    """)
+
+    closest_report = None
+    closest_distance = None
+
+    for row in cursor.fetchall():
+        distance = haversine_distance_meters(
+            latitude,
+            longitude,
+            row["latitude"],
+            row["longitude"]
+        )
+        if distance <= radius_meters and (
+            closest_distance is None or distance < closest_distance
+        ):
+            closest_report = row
+            closest_distance = distance
+
+    return closest_report
+
+
+def reverse_geocode(latitude, longitude, timeout=3):
+    """Resolve latitude/longitude into a human-readable address via Nominatim."""
+    query = urllib.parse.urlencode({
+        "format": "jsonv2",
+        "lat": latitude,
+        "lon": longitude,
+        "zoom": 18,
+        "addressdetails": 1
+    })
+    url = f"https://nominatim.openstreetmap.org/reverse?{query}"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/json",
+            "User-Agent": "RoadWatch/1.0 (road-monitoring-app)"
+        }
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if resp.status != 200:
+                return None
+            data = json.loads(resp.read().decode("utf-8"))
+            address = (data.get("display_name") or "").strip()
+            return address or None
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+        return None
 
 
 # Role-based access control
@@ -125,11 +214,19 @@ def admin():
     map_reports = []
 
     for report in reports:
+        report_count = report["report_count"] or 1
+        priority = report["priority"] or calculate_priority(
+            report["pothole_count"],
+            report_count
+        )
         map_reports.append({
             "id": report["id"],
             "latitude": report["latitude"],
             "longitude": report["longitude"],
+            "address": report["address"] or "",
             "pothole_count": report["pothole_count"],
+            "report_count": report_count,
+            "priority": priority,
             "status": report["status"]
         })
 
@@ -324,6 +421,23 @@ def track():
 
             report = cursor.fetchone()
 
+            if report and not report["address"]:
+                resolved_address = reverse_geocode(
+                    report["latitude"],
+                    report["longitude"]
+                )
+                if resolved_address:
+                    cursor.execute(
+                        "UPDATE reports SET address = ? WHERE id = ?",
+                        (resolved_address, report["id"])
+                    )
+                    connection.commit()
+                    cursor.execute(
+                        "SELECT * FROM reports WHERE id = ?",
+                        (report["id"],)
+                    )
+                    report = cursor.fetchone()
+
             connection.close()
 
     return render_template(
@@ -361,9 +475,10 @@ def detect():
     if extension not in allowed_extensions:
         return "Please upload a JPG or PNG image."
 
-    # Get GPS coordinates from the form
+    # Get GPS coordinates and optional address from the form
     latitude = request.form.get("latitude", "").strip()
     longitude = request.form.get("longitude", "").strip()
+    address = request.form.get("address", "").strip() or None
 
     try:
         latitude = float(latitude)
@@ -417,30 +532,69 @@ def detect():
     if not saved:
         raise RuntimeError("Could not save the annotated detection image.")
 
-    # Save report in SQLite database
+    if not address:
+        address = reverse_geocode(latitude, longitude)
+
+    # Save report in SQLite database (or update existing unresolved duplicate)
     connection = sqlite3.connect(DATABASE)
+    connection.row_factory = sqlite3.Row
     cursor = connection.cursor()
 
-    cursor.execute("""
-        INSERT INTO reports (
-            image_filename,
-            result_filename,
+    existing_report = find_duplicate_report(cursor, latitude, longitude)
+
+    if existing_report is not None:
+        report_id = existing_report["id"]
+        report_count = (existing_report["report_count"] or 1) + 1
+        updated_pothole_count = max(existing_report["pothole_count"] or 0, pothole_count)
+        priority = calculate_priority(updated_pothole_count, report_count)
+        updated_address = existing_report["address"] or address
+        is_duplicate = True
+
+        cursor.execute("""
+            UPDATE reports
+            SET report_count = ?,
+                pothole_count = ?,
+                priority = ?,
+                address = COALESCE(address, ?)
+            WHERE id = ?
+        """, (
+            report_count,
+            updated_pothole_count,
+            priority,
+            updated_address,
+            report_id
+        ))
+    else:
+        report_count = 1
+        priority = calculate_priority(pothole_count, report_count)
+        is_duplicate = False
+
+        cursor.execute("""
+            INSERT INTO reports (
+                image_filename,
+                result_filename,
+                latitude,
+                longitude,
+                address,
+                pothole_count,
+                confidence_scores,
+                report_count,
+                priority
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            input_filename,
+            output_filename,
             latitude,
             longitude,
+            address,
             pothole_count,
-            confidence_scores
-        )
-        VALUES (?, ?, ?, ?, ?, ?)
-    """, (
-        input_filename,
-        output_filename,
-        latitude,
-        longitude,
-        pothole_count,
-        json.dumps(confidence_scores)
-    ))
+            json.dumps(confidence_scores),
+            report_count,
+            priority
+        ))
 
-    report_id = cursor.lastrowid
+        report_id = cursor.lastrowid
 
     connection.commit()
     connection.close()
@@ -455,7 +609,10 @@ def detect():
         severity=severity,
         size_summary=size_summary,
         detections=detections,
-        report_id=report_id
+        report_id=report_id,
+        report_count=report_count,
+        priority=priority,
+        is_duplicate=is_duplicate
     )
 
 

@@ -53,6 +53,16 @@
             margin-left: 6px;
         }
 
+        .duplicate-notice {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffe69c;
+            border-radius: 6px;
+            padding: 12px 15px;
+            margin: 12px 0;
+            font-size: 14px;
+        }
+
         .severity {
             display: inline-block;
             padding: 9px 18px;
@@ -187,7 +197,20 @@
             {% if report_id %}
                 <div class="report-id-badge">
                     <strong>Report ID:</strong> #{{ report_id }}
+                    &nbsp;|&nbsp;
+                    <strong>Reports at Location:</strong> {{ report_count or 1 }}
+                    &nbsp;|&nbsp;
+                    <strong>Priority:</strong> {{ priority or 'Low' }}
                     <span class="report-id-note">(Use this ID on the Track page to check repair status)</span>
+                </div>
+            {% endif %}
+
+            {% if is_duplicate %}
+                <div class="duplicate-notice">
+                    <strong>Duplicate Location Detected:</strong>
+                    An open report already exists near these coordinates (Report #{{ report_id }}).
+                    Total reports for this location increased to <strong>{{ report_count }}</strong>
+                    and priority is now <strong>{{ priority }}</strong>.
                 </div>
             {% endif %}
 

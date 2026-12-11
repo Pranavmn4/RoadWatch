@@ -465,7 +465,7 @@
 
         <a href="{{ url_for('home') }}" class="report-brand">
             <span class="brand-icon">R</span>
-            <span>roadwatch</span>
+            <span>RoadWatch</span>
         </a>
 
         <a href="{{ url_for('home') }}" class="back-link">
@@ -719,6 +719,8 @@
 
                     </div>
 
+                    <input type="hidden" name="address" id="address">
+
                 </div>
 
             </section>
@@ -782,6 +784,7 @@
 
         const latitudeInput = document.getElementById("latitude");
         const longitudeInput = document.getElementById("longitude");
+        const addressInput = document.getElementById("address");
 
         const captureButton = document.getElementById("capture-photo");
         const retakeButton = document.getElementById("retake-photo");
@@ -798,6 +801,7 @@
         let cameraStream = null;
         let selectedLatitude = null;
         let selectedLongitude = null;
+        let selectedAddress = "";
         let locationConfirmed = false;
         let mapMarker = null;
         let previewUrl = null;
@@ -818,10 +822,11 @@
         // LOCATION MANAGEMENT
         // =====================================
 
-        function selectMapLocation(lat, lng) {
+        function selectMapLocation(lat, lng, addressText) {
 
             selectedLatitude = lat;
             selectedLongitude = lng;
+            selectedAddress = addressText || "";
 
             if (mapMarker) {
                 map.removeLayer(mapMarker);
@@ -835,6 +840,7 @@
 
             latitudeInput.value = "";
             longitudeInput.value = "";
+            if (addressInput) addressInput.value = "";
 
             submitButton.disabled = true;
 
@@ -862,11 +868,13 @@
 
             selectedLatitude = null;
             selectedLongitude = null;
+            selectedAddress = "";
 
             locationConfirmed = false;
 
             latitudeInput.value = "";
             longitudeInput.value = "";
+            if (addressInput) addressInput.value = "";
 
             submitButton.disabled = true;
 
@@ -897,6 +905,7 @@
 
             latitudeInput.value = selectedLatitude;
             longitudeInput.value = selectedLongitude;
+            if (addressInput) addressInput.value = selectedAddress;
 
             locationConfirmed = true;
 
@@ -982,7 +991,7 @@
                 }
 
                 // Place marker at the searched location
-                selectMapLocation(lat, lng);
+                selectMapLocation(lat, lng, result.display_name || "");
 
                 // Move map to the selected location
                 map.setView([lat, lng], 16);

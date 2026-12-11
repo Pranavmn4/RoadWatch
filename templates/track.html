@@ -12,6 +12,8 @@
 
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
     <style>
         body {
             background: #f5f7f8;
@@ -142,6 +144,27 @@
         .footer-text {
             color: #687572;
             font-size: 13px;
+        }
+
+        .track-map {
+            width: 100%;
+            height: 260px;
+            border-radius: 9px;
+            border: 1px solid #e5e9e8;
+            margin-top: 8px;
+        }
+
+        .maps-link {
+            display: inline-block;
+            margin-top: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #24613b;
+            text-decoration: none;
+        }
+
+        .maps-link:hover {
+            text-decoration: underline;
         }
 
         @media (max-width: 576px) {
@@ -277,6 +300,40 @@
 
                         <div class="col-md-6">
 
+                            <p class="detail-label">Reports at this Location</p>
+
+                            <p class="detail-value">
+                                {{ report['report_count'] or 1 }}
+                            </p>
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <p class="detail-label">Priority</p>
+
+                            <p class="detail-value">
+                                {{ report['priority'] or 'Low' }}
+                            </p>
+
+                        </div>
+
+                        <div class="col-12">
+
+                            <p class="detail-label">Address</p>
+
+                            <p class="detail-value js-address-lookup"
+                               id="trackAddress"
+                               data-lat="{{ report['latitude'] }}"
+                               data-lng="{{ report['longitude'] }}"
+                               data-has-address="{{ '1' if report['address'] else '0' }}">
+                                {{ report['address'] or 'Loading address…' }}
+                            </p>
+
+                        </div>
+
+                        <div class="col-md-6">
+
                             <p class="detail-label">Latitude</p>
 
                             <p class="detail-value">
@@ -292,6 +349,26 @@
                             <p class="detail-value">
                                 {{ report['longitude'] }}
                             </p>
+
+                        </div>
+
+                        <div class="col-12 mb-2">
+
+                            <p class="detail-label">Map Location</p>
+
+                            <div id="trackMap"
+                                 class="track-map"
+                                 data-id="{{ report['id'] }}"
+                                 data-lat="{{ report['latitude'] }}"
+                                 data-lng="{{ report['longitude'] }}"
+                                 data-status="{{ current_status }}"></div>
+
+                            <a href="https://www.google.com/maps?q={{ report['latitude'] }},{{ report['longitude'] }}"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               class="maps-link">
+                                Open in Google Maps ↗
+                            </a>
 
                         </div>
 
@@ -462,6 +539,55 @@
 
     </main>
 
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{{ url_for('static', filename='js/location.js') }}"></script>
+
+    {% if report %}
+    <script>
+        (function () {
+            var mapEl = document.getElementById("trackMap");
+            var addrEl = document.getElementById("trackAddress");
+            if (!mapEl || typeof L === "undefined") return;
+
+            var lat = parseFloat(mapEl.dataset.lat);
+            var lng = parseFloat(mapEl.dataset.lng);
+            var reportId = mapEl.dataset.id;
+            var status = mapEl.dataset.status;
+
+            var map = L.map("trackMap").setView([lat, lng], 16);
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                attribution: "&copy; OpenStreetMap contributors"
+            }).addTo(map);
+
+            var marker = L.marker([lat, lng]).addTo(map);
+
+            function updatePopup(addressText) {
+                var esc = window.RoadWatchLocation.escapeHtml;
+                var addrLine = addressText
+                    ? "<b>Address:</b> " + esc(addressText) + "<br>"
+                    : "";
+                marker.bindPopup(
+                    "<b>Report #" + esc(reportId) + "</b><br>" +
+                    addrLine +
+                    "Lat: " + lat.toFixed(5) + ", Lng: " + lng.toFixed(5) + "<br>" +
+                    "Status: " + esc(status)
+                );
+            }
+
+            var initialAddr = addrEl && addrEl.dataset.hasAddress === "1"
+                ? addrEl.textContent.trim()
+                : "";
+            updatePopup(initialAddr);
+            marker.openPopup();
+
+            window.RoadWatchLocation.hydrateAddressElements(function (el, address) {
+                if (el === addrEl) {
+                    updatePopup(address);
+                }
+            });
+        })();
+    </script>
+    {% endif %}
 
 </body>
 </html>

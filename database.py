@@ -17,8 +17,11 @@ def init_db():
             result_filename TEXT NOT NULL,
             latitude REAL NOT NULL,
             longitude REAL NOT NULL,
+            address TEXT,
             pothole_count INTEGER NOT NULL,
             confidence_scores TEXT,
+            report_count INTEGER DEFAULT 1,
+            priority TEXT DEFAULT 'Low',
             status TEXT DEFAULT 'Reported',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
@@ -35,6 +38,29 @@ def init_db():
 
     if "resolved_at" not in existing_columns:
         cursor.execute("ALTER TABLE reports ADD COLUMN resolved_at TIMESTAMP")
+
+    if "report_count" not in existing_columns:
+        cursor.execute("ALTER TABLE reports ADD COLUMN report_count INTEGER DEFAULT 1")
+
+    if "priority" not in existing_columns:
+        cursor.execute("ALTER TABLE reports ADD COLUMN priority TEXT")
+
+    if "address" not in existing_columns:
+        cursor.execute("ALTER TABLE reports ADD COLUMN address TEXT")
+
+    cursor.execute("""
+        UPDATE reports
+        SET report_count = COALESCE(report_count, 1),
+            priority = CASE
+                WHEN COALESCE(report_count, 1) >= 3 OR pothole_count >= 4 THEN 'High'
+                WHEN COALESCE(report_count, 1) = 2 AND pothole_count >= 2 THEN 'High'
+                WHEN COALESCE(report_count, 1) = 2 THEN 'Medium'
+                WHEN pothole_count >= 2 THEN 'Medium'
+                WHEN pothole_count = 1 THEN 'Low'
+                ELSE 'None'
+            END
+        WHERE report_count IS NULL OR priority IS NULL
+    """)
 
     # Create users table
     cursor.execute("""
